@@ -155,11 +155,14 @@ describe("WeatherTime", () => {
   it.each([
     { code: 0, icon: "sunny" },
     { code: 1, icon: "sunny" },
+    { code: 2, icon: "partly-cloudy" },
     { code: 3, icon: "cloudy" },
     { code: 63, icon: "rain" },
     { code: 95, icon: "storm" },
   ])("shows the matching weather icon for code $code", async ({ code, icon }) => {
     vi.useFakeTimers();
+    vi.setSystemTime(new Date("2024-01-01T12:00:00Z"));
+    localStorage.setItem("weather-widget", JSON.stringify({ city: "Tokyo", timezone: "UTC", hour12: true }));
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(jsonResponse({
         results: [{ name: "Tokyo", latitude: 35.6762, longitude: 139.6503 }]
@@ -192,6 +195,73 @@ describe("WeatherTime", () => {
       view.unmount();
       vi.useRealTimers();
     }
+  });
+
+  it.each([
+    { code: 0, icon: "clear-night" },
+    { code: 1, icon: "clear-night" },
+    { code: 2, icon: "partly-cloudy-night" },
+    { code: 63, icon: "rain" },
+  ])("shows the nighttime icon for weather code $code", async ({ code, icon }) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2024-01-01T22:00:00Z"));
+    localStorage.setItem("weather-widget", JSON.stringify({ city: "Tokyo", timezone: "UTC", hour12: true }));
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({
+        results: [{ name: "Tokyo", latitude: 35.6762, longitude: 139.6503 }]
+      }))
+      .mockResolvedValueOnce(jsonResponse({
+        current: {
+          temperature_2m: 18,
+          apparent_temperature: 17,
+          relative_humidity_2m: 62,
+          weather_code: code
+        },
+        daily: {
+          sunrise: ["2024-01-01T06:00", "2024-01-02T06:01"],
+          sunset: ["2024-01-01T18:00", "2024-01-02T18:00"]
+        }
+      }));
+    vi.stubGlobal("fetch", fetchMock);
+    const view = render(<WeatherTime />);
+
+    try {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3000);
+      });
+      expect(document.querySelector(`.apple-sky-weather-icon.${icon}`)).toBeInTheDocument();
+    } finally {
+      view.unmount();
+      vi.useRealTimers();
+    }
+  });
+
+  it("uses a moon-and-stars icon for clear nighttime weather without sky animation", async () => {
+    vi.setSystemTime(new Date("2024-01-01T22:00:00Z"));
+    localStorage.setItem("weather-widget", JSON.stringify({ city: "Tokyo", timezone: "UTC", hour12: true }));
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({
+        results: [{ name: "Tokyo", latitude: 35.6762, longitude: 139.6503 }]
+      }))
+      .mockResolvedValueOnce(jsonResponse({
+        current: {
+          temperature_2m: 18,
+          apparent_temperature: 17,
+          relative_humidity_2m: 62,
+          weather_code: 0
+        },
+        daily: {
+          sunrise: ["2024-01-01T06:00", "2024-01-02T06:01"],
+          sunset: ["2024-01-01T18:00", "2024-01-02T18:00"]
+        }
+      }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<WeatherTime animationEnabled={false} />);
+
+    expect(await screen.findByText("18°C")).toBeInTheDocument();
+    expect(document.querySelector(".apple-weather-static .clear-night")).toBeInTheDocument();
+    expect(document.querySelector(".apple-weather-static .sunny")).not.toBeInTheDocument();
   });
 
   it("shows temperature for 3 seconds, then the weather icon, repeating every 30 seconds", async () => {

@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Cloud,
+  CloudMoon,
+  CloudSun,
   Sun,
   Moon,
+  MoonStar,
   Sunrise,
   Sunset,
   CloudRain,
@@ -46,9 +49,10 @@ function getWeatherCondition(code) {
   return "Cloudy";
 }
 
-function getWeatherIconType(code) {
-  if ([0, 1].includes(code)) return "sunny";
-  if ([2, 3].includes(code)) return "cloudy";
+function getWeatherIconType(code, isNight = false) {
+  if ([0, 1].includes(code)) return isNight ? "clear-night" : "sunny";
+  if (code === 2) return isNight ? "partly-cloudy-night" : "partly-cloudy";
+  if (code === 3) return "cloudy";
   if ([45, 48].includes(code)) return "fog";
   if ([51, 53, 55, 61, 63, 65, 80, 81, 82].includes(code)) return "rain";
   if ([71, 73, 75, 77, 85, 86].includes(code)) return "snow";
@@ -292,9 +296,23 @@ export default function WeatherTime({ animationEnabled = true }) {
     };
   }, [loadWeather]);
 
-  function getIcon(code, size = 26, className = "apple-icon", ref = null) {
-    const iconType = getWeatherIconType(code);
+  function getIcon(
+    code,
+    size = 26,
+    className = "apple-icon",
+    ref = null,
+    iconType = getWeatherIconType(code)
+  ) {
     if (iconType === "sunny") return <Sun ref={ref} className={`${className} sunny`} size={size} />;
+    if (iconType === "clear-night") {
+      return <MoonStar ref={ref} className={`${className} clear-night`} size={size} />;
+    }
+    if (iconType === "partly-cloudy") {
+      return <CloudSun ref={ref} className={`${className} partly-cloudy`} size={size} />;
+    }
+    if (iconType === "partly-cloudy-night") {
+      return <CloudMoon ref={ref} className={`${className} partly-cloudy-night`} size={size} />;
+    }
     if (iconType === "fog") return <CloudFog ref={ref} className={`${className} fog`} size={size} />;
     if (iconType === "rain") return <CloudRain ref={ref} className={`${className} rain`} size={size} />;
     if (iconType === "snow") return <CloudSnow ref={ref} className={`${className} snow`} size={size} />;
@@ -326,7 +344,7 @@ export default function WeatherTime({ animationEnabled = true }) {
     : getWeatherCondition(weatherCode);
   const weatherIconType = weatherCode === null || weatherCode === undefined
     ? null
-    : getWeatherIconType(weatherCode);
+    : getWeatherIconType(weatherCode, skyPosition.phase === "night");
   const activeWeatherDisplay = showWeatherIcon ? weatherIconType || "cloudy" : "temperature";
   const celestialPosition = nightArc
     ? getNightArcPosition(skyPosition.progress, nightArc)
@@ -519,7 +537,13 @@ export default function WeatherTime({ animationEnabled = true }) {
               className="apple-sky-marker apple-sky-weather"
             >
               {showWeatherIcon ? (
-                getIcon(weatherCode ?? 3, 30, "apple-icon apple-sky-weather-icon", weatherIconRef)
+                getIcon(
+                  weatherCode ?? 3,
+                  30,
+                  "apple-icon apple-sky-weather-icon",
+                  weatherIconRef,
+                  weatherIconType ?? getWeatherIconType(weatherCode ?? 3, skyPosition.phase === "night")
+                )
               ) : (
                 <span ref={temperatureRef} className="apple-sky-temperature">
                   {formatTemperature(weather?.temp)}
@@ -550,7 +574,7 @@ export default function WeatherTime({ animationEnabled = true }) {
             <div className="apple-weather-static" data-testid="weather-static-condition">
               {weatherCode === null || weatherCode === undefined
                 ? <Cloud className="apple-icon cloudy" size={26} />
-                : getIcon(weatherCode, 26)}
+                : getIcon(weatherCode, 26, "apple-icon", null, weatherIconType)}
               <span className="apple-temp">
                 {formatTemperature(weather?.temp)}
               </span>

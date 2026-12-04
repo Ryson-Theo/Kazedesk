@@ -290,6 +290,9 @@
 }
 
 .apple-icon.sunny { color: #ffd60a; }
+.apple-icon.clear-night,
+.apple-icon.partly-cloudy-night { color: #c7d2fe; }
+.apple-icon.partly-cloudy { color: #ffd60a; }
 .apple-icon.cloudy { color: #ebebf5; }
 .apple-icon.rain { color: #64d2ff; }
 .apple-icon.snow { color: #ffffff; }
