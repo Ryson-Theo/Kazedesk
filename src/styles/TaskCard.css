@@ -230,6 +230,7 @@
 
 .task-time-picker {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.2rem;
   background: var(--task-bg-input);
@@ -288,12 +289,7 @@
 .task-priority-tag.priority-medium { border-color: rgba(251,146,60,0.24); background: rgba(251,146,60,0.1); color: #fdba74; }
 .task-priority-tag.priority-low { border-color: rgba(74,222,128,0.2); background: rgba(74,222,128,0.09); color: #86efac; }
 
-.time-icon {
-  color: var(--task-text-subtle);
-}
-
-.task-time-input,
-.task-time-input-inline {
+.task-time-input {
   min-width: 100px;
   background: transparent;
   border: none;
@@ -303,14 +299,10 @@
   cursor: pointer;
 }
 
-.task-time-input-inline {
-  color: #a7f3d0;
-}
-
-.task-time-input::-webkit-calendar-picker-indicator,
-.task-time-input-inline::-webkit-calendar-picker-indicator {
-  filter: invert(1);
-  cursor: pointer;
+.task-time-picker .mini-calendar-picker-trigger {
+  padding: 0.2rem 0.25rem;
+  color: var(--task-text-main);
+  font-size: 0.68rem;
 }
 
 .task-add-actions {
@@ -870,6 +862,17 @@
 .task-reminder-summary svg { flex: 0 0 auto; color: #a7f3d0; }
 .task-reminder-summary.is-notified svg { color: var(--task-danger); }
 
+.task-repeat-summary {
+  margin-left: 0.15rem;
+  padding: 0.12rem 0.28rem;
+  border: 1px solid rgba(167, 243, 208, 0.18);
+  border-radius: 999px;
+  background: rgba(167, 243, 208, 0.08);
+  color: #a7f3d0;
+  font-size: 0.55rem;
+  line-height: 1.2;
+}
+
 .task-actions-menu {
   position: relative;
   display: inline-flex;
@@ -997,6 +1000,7 @@
 .task-item-edit-panel .task-time-badge { max-width: 100%; padding: 0.15rem 0.25rem; }
 .task-item-edit-panel .task-time-picker { gap: 0.25rem; padding: 0.12rem 0.25rem; }
 .task-item-edit-panel .task-time-input { min-width: 108px; font-size: 0.75rem; }
+.task-item-edit-panel .task-time-picker .mini-calendar-picker-trigger { font-size: 0.68rem; }
 
 .task-item-title-input {
   font-size: 0.9rem;

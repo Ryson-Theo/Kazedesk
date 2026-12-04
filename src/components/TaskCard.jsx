@@ -2,6 +2,8 @@ import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Trash2, Plus, BellRing, CheckSquare, Clock, GripVertical, Minimize2, Repeat2, Folder, FolderPlus, ListFilter, ListTodo, ListPlus, X, MoreHorizontal, ChevronRight, ChevronDown } from 'lucide-react';
 import SelectDropdown from './SelectDropdown';
+import ClockTimePicker from './ClockTimePicker';
+import MiniCalendarPicker from './MiniCalendarPicker';
 import { storageManager } from '../utils/localStorage';
 import '../styles/TaskCard.css';
 
@@ -15,10 +17,20 @@ const FOLDER_COLORS = ['#a5b4fc', '#67e8f9', '#86efac', '#f9a8d4', '#fcd34d', '#
 const TODAY_VIEW = '__today__';
 const ALL_TASKS_VIEW = '__all__';
 
-function makeReminderDate(hour, minute) {
-  const date = new Date();
+function makeReminderDate(hour, minute, value) {
+  const date = value
+    ? (/^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00`) : new Date(value))
+    : new Date();
+  if (Number.isNaN(date.getTime())) return null;
   date.setHours(Number(hour), Number(minute), 0, 0);
   return date.toISOString();
+}
+
+function getReminderDate(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
 function getReminderTime(value) {
@@ -42,20 +54,26 @@ function TaskReminderPicker({ value, onChange, label = 'Reminder time' }) {
     );
   }
 
-  const updateTime = (event) => {
-    const [hour, minute] = event.target.value.split(':');
-    if (hour !== undefined && minute !== undefined) onChange(makeReminderDate(hour, minute));
-  };
-
   return (
     <div className="task-time-picker" role="group" aria-label={`${label} controls`}>
-      <Clock size={13} className="time-icon" />
-      <input
-        type="time"
-        className="task-time-input"
-        aria-label={label}
+      <ClockTimePicker
         value={getReminderTime(value)}
-        onChange={updateTime}
+        onChange={(time) => {
+          const [hour, minute] = time.split(':');
+          onChange(makeReminderDate(hour, minute, value));
+        }}
+        label={label}
+        accentColor="var(--task-accent, #6366f1)"
+        className="task-time-input"
+      />
+      <MiniCalendarPicker
+        value={getReminderDate(value)}
+        onChange={(date) => {
+          const [hour, minute] = getReminderTime(value).split(':');
+          onChange(makeReminderDate(hour, minute, date));
+        }}
+        label={`${label} date`}
+        accentColor="var(--task-accent, #6366f1)"
       />
       <button type="button" className="task-clear-reminder" aria-label="Clear reminder" title="Clear reminder" onClick={() => onChange(null)}>×</button>
     </div>
@@ -69,7 +87,12 @@ function getTaskDate(task) {
 
 function formatReminderTime(value) {
   if (!value) return 'No reminder';
-  return new Date(value).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true });
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'Invalid reminder';
+  const time = date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true });
+  return isSameLocalDay(date, new Date())
+    ? time
+    : `${date.toLocaleDateString([], { month: 'short', day: 'numeric' })}, ${time}`;
 }
 
 function getNextDailyReminder(value, now = new Date()) {
@@ -242,6 +265,20 @@ export default function TaskCard({ minimized = false, onToggleMinimize }) {
     completionTimersRef.current.clear();
     clearTimeout(tooltipTimerRef.current);
     clearTimeout(tooltipHideTimerRef.current);
+  }, []);
+
+  useEffect(() => {
+    const refreshTasks = () => setTasks(storageManager.getTasks() || []);
+    const showCalendarTask = () => {
+      refreshTasks();
+      setSelectedCategory(ALL_TASKS_VIEW);
+    };
+    window.addEventListener('kazedesk-tasks-updated', refreshTasks);
+    window.addEventListener('kazedesk-calendar-task-created', showCalendarTask);
+    return () => {
+      window.removeEventListener('kazedesk-tasks-updated', refreshTasks);
+      window.removeEventListener('kazedesk-calendar-task-created', showCalendarTask);
+    };
   }, []);
 
   const showControlTooltip = (label) => ({
@@ -440,7 +477,17 @@ export default function TaskCard({ minimized = false, onToggleMinimize }) {
     const task = tasks.find((item) => item.id === id);
     if (!task) return;
     const nextState = !task.completed;
-    const updates = { completed: nextState, completedAt: nextState ? new Date().toISOString() : null };
+    const completedAt = nextState ? new Date() : null;
+    const localDate = completedAt
+      ? `${completedAt.getFullYear()}-${String(completedAt.getMonth() + 1).padStart(2, '0')}-${String(completedAt.getDate()).padStart(2, '0')}`
+      : null;
+    const updates = {
+      completed: nextState,
+      completedAt: completedAt ? completedAt.toISOString() : null,
+      ...(nextState && task.repeatDaily
+        ? { completedDates: [...new Set([...(Array.isArray(task.completedDates) ? task.completedDates : []), localDate])] }
+        : {}),
+    };
     const updated = tasks.map((item) => item.id === id ? { ...item, ...updates } : item);
     storageManager.updateTask(id, updates);
     if (nextState) {
@@ -469,11 +516,13 @@ export default function TaskCard({ minimized = false, onToggleMinimize }) {
   };
 
   const handleTaskTimeChange = (taskId, isoTime) => {
-    const updated = tasks.map((task) => 
-      task.id === taskId ? { ...task, reminder: isoTime, notified: false } : task
-    );
+    const task = tasks.find((item) => item.id === taskId);
+    const updates = { reminder: isoTime, notified: false };
+    if (task?.repeatDaily && isoTime) updates.repeatStartedAt = isoTime;
+    if (task?.scheduledDate && isoTime) updates.scheduledDate = getReminderDate(isoTime);
+    const updated = tasks.map((item) => (item.id === taskId ? { ...item, ...updates } : item));
     setTasks(updated);
-    storageManager.updateTask(taskId, { reminder: isoTime, notified: false });
+    storageManager.updateTask(taskId, updates);
   };
 
   const handleTaskPriorityChange = (taskId, priority) => {
@@ -493,6 +542,7 @@ export default function TaskCard({ minimized = false, onToggleMinimize }) {
     const updates = {
       repeatDaily,
       reminder: repeatDaily ? (task.reminder || getNextReminderDate()) : task.reminder,
+      repeatStartedAt: repeatDaily ? (task.repeatStartedAt || task.reminder || new Date().toISOString()) : null,
       notified: false,
     };
     const updated = tasks.map((current) => current.id === task.id ? { ...current, ...updates } : current);
@@ -635,6 +685,7 @@ export default function TaskCard({ minimized = false, onToggleMinimize }) {
           <span className={`task-reminder-summary ${task.notified ? 'is-notified' : ''}`} title={formatReminderTime(task.reminder)}>
             {task.reminder && task.notified ? <BellRing size={13} /> : <Clock size={13} />}
             {task.reminder && <span>{formatReminderTime(task.reminder)}</span>}
+            {task.repeatDaily && <span className="task-repeat-summary">Daily</span>}
           </span>
           <TaskActionsMenu
             task={{ ...task, editing: editingTaskId === task.id }}

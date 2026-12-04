@@ -13,6 +13,9 @@ describe('dashboard JSON backups', () => {
       attachments: [{ id: 'voice-id', name: 'voice-note.webm', mimeType: 'audio/webm', mediaType: 'audio' }],
       positions: { 'voice-id': { x: 10, y: 20 } },
     });
+    storage[STORAGE_KEYS.CALENDAR_REMINDERS] = JSON.stringify([
+      { id: 'reminder-1', date: '2026-11-12', time: '14:30', emoji: '💧', text: 'Drink water' },
+    ]);
 
     const exported = createDashboardBackupJSON({ storage, exportedAt: new Date('2026-11-12T14:28:59.576Z') });
     const backup = parseDashboardBackupJSON(await exported.blob.text());
@@ -22,8 +25,19 @@ describe('dashboard JSON backups', () => {
     expect(backup.storage[STORAGE_KEYS.DASHBOARD_CONFIG]).toContain('gradient');
     expect(backup.storage[STORAGE_KEYS.WEATHER_LOCATION]).toBe('Kolkata');
     expect(backup.storage[STORAGE_KEYS.NOTE_WALL]).toContain('voice-id');
+    expect(backup.storage[STORAGE_KEYS.CALENDAR_REMINDERS]).toContain('Drink water');
     expect(backup).not.toHaveProperty('media');
     expect(backup).not.toHaveProperty('mediaFiles');
+  });
+
+  it('accepts earlier complete backups that do not contain calendar reminders', async () => {
+    const storage = storageManager.getBackupStorageSnapshot();
+    delete storage[STORAGE_KEYS.CALENDAR_REMINDERS];
+
+    const exported = createDashboardBackupJSON({ storage });
+    const backup = parseDashboardBackupJSON(await exported.blob.text());
+
+    expect(backup.storage[STORAGE_KEYS.CALENDAR_REMINDERS]).toBeNull();
   });
 
   it('rejects invalid dashboard JSON backups', () => {

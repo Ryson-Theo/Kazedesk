@@ -26,6 +26,7 @@ describe('TaskCard', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Repeat daily' }));
     expect(storageManager.getTasks()[0].repeatDaily).toBe(true);
     expect(Number.isNaN(Date.parse(storageManager.getTasks()[0].reminder))).toBe(false);
+    expect(Number.isNaN(Date.parse(storageManager.getTasks()[0].repeatStartedAt))).toBe(false);
 
     fireEvent.click(screen.getByRole('button', { name: 'More options for Read chapter' }));
     expect(screen.getByRole('menuitem', { name: /Stop daily repeat/ })).toBeInTheDocument();
@@ -200,6 +201,35 @@ describe('TaskCard', () => {
     expect(screen.queryByDisplayValue('Inbox scheduled tomorrow')).not.toBeInTheDocument();
   });
 
+  it('refreshes for calendar-created future tasks and shows their date and daily repeat', () => {
+    localStorage.setItem('kazedesk_tasks', JSON.stringify([]));
+    render(<TaskCard />);
+
+    const futureReminder = new Date();
+    futureReminder.setDate(futureReminder.getDate() + 2);
+    futureReminder.setHours(15, 30, 0, 0);
+    act(() => {
+      storageManager.addTask({
+        id: 505,
+        title: 'Calendar follow-up',
+        reminder: futureReminder.toISOString(),
+        scheduledDate: `${futureReminder.getFullYear()}-${String(futureReminder.getMonth() + 1).padStart(2, '0')}-${String(futureReminder.getDate()).padStart(2, '0')}`,
+        repeatDaily: true,
+        repeatStartedAt: futureReminder.toISOString(),
+        completed: false,
+        category: 'Inbox',
+      });
+      window.dispatchEvent(new Event('kazedesk-calendar-task-created'));
+    });
+
+    expect(screen.getByRole('heading', { name: 'All Tasks' })).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Calendar follow-up')).toBeInTheDocument();
+    expect(document.querySelector('.task-repeat-summary')).toHaveTextContent('Daily');
+    expect(document.querySelector('.task-reminder-summary')).toHaveTextContent(
+      futureReminder.toLocaleDateString([], { month: 'short', day: 'numeric' })
+    );
+  });
+
   it('swipes left to Today and right through user-created folders', () => {
     localStorage.setItem('kazedesk_task_categories', JSON.stringify(['Inbox', 'Work', 'Home']));
     render(<TaskCard />);
@@ -256,7 +286,7 @@ describe('TaskCard', () => {
     expect(document.querySelectorAll('.task-item:not(.is-completed)')).toHaveLength(12);
   });
 
-  it('uses a native time input for reminder edits and provides an in-panel close action', () => {
+  it('uses the draggable 12-hour clock for reminder edits and provides an in-panel close action', () => {
     const reminderDate = new Date();
     reminderDate.setHours(15, 45, 0, 0);
     const reminder = reminderDate.toISOString();
@@ -268,17 +298,49 @@ describe('TaskCard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show task options' }));
     fireEvent.click(screen.getByRole('button', { name: 'More options for Focus block' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Edit task' }));
-    const timeInput = screen.getByLabelText('Reminder for Focus block');
-    expect(timeInput).toHaveAttribute('type', 'time');
-    expect(timeInput).toHaveValue('15:45');
-
-    fireEvent.change(timeInput, { target: { value: '09:20' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Reminder for Focus block (3:45 PM)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Set hour to 9' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Set minute to 20' }));
+    fireEvent.click(screen.getByRole('button', { name: 'AM' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     const updatedReminder = new Date(storageManager.getTasks()[0].reminder);
     expect(updatedReminder.getHours()).toBe(9);
     expect(updatedReminder.getMinutes()).toBe(20);
 
     fireEvent.click(screen.getByRole('button', { name: 'Done editing Focus block' }));
-    expect(screen.queryByLabelText('Reminder for Focus block')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Reminder for Focus block \(/ })).not.toBeInTheDocument();
+  });
+
+  it('sets a task reminder date from the mini calendar', () => {
+    localStorage.setItem('kazedesk_tasks', JSON.stringify([]));
+    render(<TaskCard />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show task options' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add new task' }));
+    fireEvent.change(screen.getByPlaceholderText('What needs to be done today?'), {
+      target: { value: 'Schedule follow-up' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Set reminder' }));
+    fireEvent.click(screen.getByRole('button', { name: /New task reminder date:/ }));
+    const miniCalendar = screen.getByRole('dialog', { name: 'Choose reminder date' });
+    fireEvent.click(screen.getByRole('button', { name: 'Next month' }));
+
+    const selectedDate = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 15);
+    fireEvent.click(screen.getByRole('gridcell', {
+      name: selectedDate.toLocaleDateString(undefined, {
+        weekday: 'long',
+        month: 'long',
+        day: 'numeric',
+        year: 'numeric',
+      }),
+    }));
+    expect(miniCalendar).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Add Task' }));
+
+    const reminder = new Date(storageManager.getTasks()[0].reminder);
+    expect(reminder.getFullYear()).toBe(selectedDate.getFullYear());
+    expect(reminder.getMonth()).toBe(selectedDate.getMonth());
+    expect(reminder.getDate()).toBe(selectedDate.getDate());
   });
 
   it('deletes a task from its three-dot action menu', () => {

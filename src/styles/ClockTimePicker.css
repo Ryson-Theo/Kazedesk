@@ -1,0 +1,184 @@
+.clock-time-picker-trigger {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 5px;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.clock-time-picker-trigger svg {
+  flex: 0 0 auto;
+  color: var(--clock-accent);
+}
+
+.clock-time-picker-popover {
+  position: fixed;
+  z-index: 10000;
+  width: 220px;
+  max-width: calc(100vw - 32px);
+  padding: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 12px;
+  background:
+    radial-gradient(ellipse at 10% 0%, color-mix(in srgb, var(--clock-accent) 13%, transparent), transparent 68%),
+    #1c2423;
+  color: #eef4f8;
+  font-family: Inter, system-ui, -apple-system, sans-serif;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.clock-time-picker-header,
+.clock-time-segments,
+.clock-time-period {
+  display: flex;
+  align-items: center;
+}
+
+.clock-time-picker-header {
+  justify-content: space-between;
+}
+
+.clock-time-segments {
+  gap: 3px;
+  color: #dce5eb;
+}
+
+.clock-time-segments button {
+  min-width: 35px;
+  padding: 3px 4px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #dce5eb;
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.clock-time-segments button.active {
+  background: color-mix(in srgb, var(--clock-accent) 20%, transparent);
+  color: var(--clock-accent);
+}
+
+.clock-time-period {
+  gap: 3px;
+}
+
+.clock-time-period button {
+  padding: 4px 5px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.035);
+  color: #aebac2;
+  font: inherit;
+  font-size: 0.55rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.clock-time-period button.active {
+  border-color: color-mix(in srgb, var(--clock-accent) 40%, transparent);
+  background: color-mix(in srgb, var(--clock-accent) 16%, transparent);
+  color: var(--clock-accent);
+}
+
+.clock-time-dial {
+  position: relative;
+  width: 176px;
+  height: 176px;
+  margin: 12px auto 7px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.025) 68%);
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+
+.clock-time-dial.dragging {
+  cursor: grabbing;
+}
+
+.clock-time-hand {
+  position: absolute;
+  top: 16%;
+  left: 50%;
+  width: 2px;
+  height: 34%;
+  border-radius: 999px;
+  background: var(--clock-accent);
+  transform: translateX(-50%) rotate(var(--clock-angle));
+  transform-origin: 50% 100%;
+}
+
+.clock-time-center {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--clock-accent);
+  transform: translate(-50%, -50%);
+}
+
+.clock-time-number {
+  position: absolute;
+  top: var(--clock-y);
+  left: var(--clock-x);
+  display: grid;
+  width: 27px;
+  height: 27px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #dce5eb;
+  font: inherit;
+  font-size: 0.63rem;
+  cursor: pointer;
+  transform: translate(-50%, -50%);
+}
+
+.clock-time-number.active {
+  background: var(--clock-accent);
+  color: #17211d;
+  font-weight: 800;
+}
+
+.clock-time-picker-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.clock-time-picker-footer p {
+  margin: 0;
+  color: #8d9ba5;
+  font-size: 0.56rem;
+  text-align: center;
+}
+
+.clock-time-picker-footer button {
+  padding: 5px 9px;
+  border: 1px solid color-mix(in srgb, var(--clock-accent) 42%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--clock-accent) 16%, transparent);
+  color: var(--clock-accent);
+  font: inherit;
+  font-size: 0.62rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.clock-time-picker-trigger:focus-visible,
+.clock-time-picker-popover button:focus-visible {
+  outline: 2px solid var(--clock-accent);
+  outline-offset: 2px;
+}

@@ -106,7 +106,7 @@ The main sticky-note wall at `/wall` exports and imports JSON only. Its JSON sto
 
 Custom boards support **Export JSON** and **Download backup ZIP**, with matching JSON/ZIP imports from **Note wall boards** or the board's Export menu. Board JSON also uses references to media in the current browser. ZIP backups include attached images, PDFs, and audio recordings and can restore them after browser data is cleared.
 
-Dashboard **Settings** uses JSON only: **Export Dashboard JSON** includes dashboard preferences, weather/background settings, notes, tasks, boards, layouts, and other stored text data; **Import Dashboard JSON** restores that snapshot after confirmation. It does not include attachment file contents.
+Dashboard **Settings** uses JSON only: **Export Dashboard JSON** includes dashboard preferences, weather/background settings, notes, tasks, calendar reminder notes, boards, layouts, and other stored text data; **Import Dashboard JSON** restores that snapshot after confirmation. Earlier dashboard JSON backups remain supported. It does not include attachment file contents.
 
 JSON and ZIP files are created locally. You can upload custom-board ZIPs to Google Drive or another provider yourself; Kazedesk does not sign in to Drive, call its API, or upload your data. Markdown, PDF, and PNG exports are also available.
 

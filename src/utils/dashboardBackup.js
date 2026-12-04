@@ -1,7 +1,7 @@
 import { validateBackupStorageSnapshot } from './localStorage';
 
 export function createDashboardBackupJSON({ storage, exportedAt = new Date() }) {
-  validateBackupStorageSnapshot(storage);
+  const validatedStorage = validateBackupStorageSnapshot(storage);
   const date = exportedAt instanceof Date ? exportedAt : new Date(exportedAt);
   if (!Number.isFinite(date.getTime())) throw new Error('The backup date is invalid.');
   const timestamp = date.toISOString().replaceAll(':', '-').replaceAll('.', '-');
@@ -10,7 +10,7 @@ export function createDashboardBackupJSON({ storage, exportedAt = new Date() }) 
     type: 'complete-dashboard-backup',
     version: 2,
     exportedAt: date.toISOString(),
-    storage,
+    storage: validatedStorage,
   };
   return {
     blob: new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),
@@ -30,6 +30,5 @@ export function parseDashboardBackupJSON(value) {
     || data.app !== 'Kazedesk' || data.type !== 'complete-dashboard-backup' || data.version !== 2) {
     throw new Error('This is not a supported Kazedesk dashboard JSON backup.');
   }
-  validateBackupStorageSnapshot(data.storage);
-  return data;
+  return { ...data, storage: validateBackupStorageSnapshot(data.storage) };
 }

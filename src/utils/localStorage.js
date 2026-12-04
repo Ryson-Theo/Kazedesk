@@ -8,6 +8,7 @@ export const STORAGE_KEYS = {
   NOTE_WALL: 'kazedesk_note_wall',
   NOTE_WALL_BOARDS: 'kazedesk_note_wall_boards',
   TASKS: 'kazedesk_tasks',
+  CALENDAR_REMINDERS: 'kazedesk_calendar_reminders',
   TASK_CATEGORIES: 'kazedesk_task_categories',
   POMODORO_CONFIG: 'kazedesk_pomodoro_config',
   WEATHER_LOCATION: 'kazedesk_weather_location',
@@ -27,6 +28,7 @@ const BACKUP_JSON_TYPES = {
   [STORAGE_KEYS.NOTE_WALL]: 'object',
   [STORAGE_KEYS.NOTE_WALL_BOARDS]: 'array',
   [STORAGE_KEYS.TASKS]: 'array',
+  [STORAGE_KEYS.CALENDAR_REMINDERS]: 'array',
   [STORAGE_KEYS.TASK_CATEGORIES]: 'array',
   [STORAGE_KEYS.POMODORO_CONFIG]: 'object',
   [STORAGE_KEYS.YOUTUBE_PLAYLISTS]: 'array',
@@ -34,6 +36,7 @@ const BACKUP_JSON_TYPES = {
   pomodoro: 'object',
   'weather-widget': 'object',
 };
+const OPTIONAL_BACKUP_KEYS = [STORAGE_KEYS.CALENDAR_REMINDERS];
 
 function getEmptyNoteWall() {
   return { positions: {}, sizes: {}, taskPositions: {}, connections: [], attachments: [], webClips: [], groups: [], comments: {} };
@@ -100,12 +103,16 @@ export function validateBackupStorageSnapshot(snapshot) {
   if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) {
     throw new Error('The full backup storage data is invalid.');
   }
-  const keys = Object.keys(snapshot);
-  if (keys.length !== BACKUP_STORAGE_KEYS.length
-    || BACKUP_STORAGE_KEYS.some((key) => !Object.hasOwn(snapshot, key))) {
+  const requiredKeys = BACKUP_STORAGE_KEYS.filter((key) => !OPTIONAL_BACKUP_KEYS.includes(key));
+  if (requiredKeys.some((key) => !Object.hasOwn(snapshot, key))
+    || Object.keys(snapshot).some((key) => !BACKUP_STORAGE_KEYS.includes(key))) {
     throw new Error('The full backup is incomplete or was created by an unsupported version.');
   }
-  for (const [key, value] of Object.entries(snapshot)) {
+  const normalizedSnapshot = { ...snapshot };
+  OPTIONAL_BACKUP_KEYS.forEach((key) => {
+    if (!Object.hasOwn(normalizedSnapshot, key)) normalizedSnapshot[key] = null;
+  });
+  for (const [key, value] of Object.entries(normalizedSnapshot)) {
     if (!BACKUP_STORAGE_KEYS.includes(key) || (value !== null && typeof value !== 'string')) {
       throw new Error('The full backup contains invalid browser storage data.');
     }
@@ -121,7 +128,7 @@ export function validateBackupStorageSnapshot(snapshot) {
       if (!validType) throw new Error(`The full backup contains invalid ${key} data.`);
     }
   }
-  return snapshot;
+  return normalizedSnapshot;
 }
 
 export const storageManager = {
@@ -327,6 +334,7 @@ export const storageManager = {
   // Task storage, CRUD operations, and analytics events.
   saveTasks: (tasks) => {
     localStorage.setItem(STORAGE_KEYS.TASKS, JSON.stringify(tasks));
+    window.dispatchEvent(new Event('kazedesk-tasks-updated'));
   },
   getTasks: () => {
     const saved = localStorage.getItem(STORAGE_KEYS.TASKS);
@@ -395,6 +403,58 @@ export const storageManager = {
     storageManager.saveTasks(filtered);
     return filtered;
   },
+  saveCalendarReminders: (reminders) => {
+    const validReminders = Array.isArray(reminders)
+      ? reminders.filter((reminder) => reminder && typeof reminder === 'object'
+        && typeof reminder.id === 'string'
+        && /^\d{4}-\d{2}-\d{2}$/.test(reminder.date)
+        && /^\d{2}:\d{2}$/.test(reminder.time)
+        && typeof reminder.emoji === 'string'
+        && typeof reminder.text === 'string')
+      : [];
+    localStorage.setItem(STORAGE_KEYS.CALENDAR_REMINDERS, JSON.stringify(validReminders));
+    window.dispatchEvent(new Event('kazedesk-calendar-reminders-updated'));
+  },
+  getCalendarReminders: () => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.CALENDAR_REMINDERS);
+      const reminders = saved ? JSON.parse(saved) : [];
+      return Array.isArray(reminders)
+        ? reminders.filter((reminder) => reminder && typeof reminder === 'object'
+          && typeof reminder.id === 'string'
+          && /^\d{4}-\d{2}-\d{2}$/.test(reminder.date)
+          && /^\d{2}:\d{2}$/.test(reminder.time)
+          && typeof reminder.emoji === 'string'
+          && typeof reminder.text === 'string')
+        : [];
+    } catch {
+      return [];
+    }
+  },
+  addCalendarReminder: (reminder) => {
+    if (!reminder || !/^\d{4}-\d{2}-\d{2}$/.test(reminder.date)
+      || !/^\d{2}:\d{2}$/.test(reminder.time)
+      || typeof reminder.emoji !== 'string' || !reminder.emoji.trim()
+      || typeof reminder.text !== 'string' || !reminder.text.trim()) {
+      throw new Error('A calendar reminder needs a valid date, time, emoji, and note.');
+    }
+    const reminders = [...storageManager.getCalendarReminders(), {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      date: reminder.date,
+      time: reminder.time,
+      emoji: reminder.emoji,
+      text: reminder.text.trim(),
+      createdAt: new Date().toISOString(),
+    }];
+    storageManager.saveCalendarReminders(reminders);
+    return reminders;
+  },
+  deleteCalendarReminder: (id) => {
+    const reminders = storageManager.getCalendarReminders();
+    const filtered = reminders.filter((reminder) => reminder.id !== id);
+    storageManager.saveCalendarReminders(filtered);
+    return filtered;
+  },
 
   // Pomodoro preferences, including migration from the legacy key.
   savePomodoroConfig: (config) => {
@@ -441,13 +501,13 @@ export const storageManager = {
     BACKUP_STORAGE_KEYS.map((key) => [key, localStorage.getItem(key)]),
   ),
   replaceBackupStorageSnapshot: (snapshot) => {
-    validateBackupStorageSnapshot(snapshot);
+    const validatedSnapshot = validateBackupStorageSnapshot(snapshot);
 
     const previous = Object.fromEntries(BACKUP_STORAGE_KEYS.map((key) => [key, localStorage.getItem(key)]));
     try {
       BACKUP_STORAGE_KEYS.forEach((key) => localStorage.removeItem(key));
       BACKUP_STORAGE_KEYS.forEach((key) => {
-        if (snapshot[key] !== null) localStorage.setItem(key, snapshot[key]);
+        if (validatedSnapshot[key] !== null) localStorage.setItem(key, validatedSnapshot[key]);
       });
     } catch (error) {
       try {

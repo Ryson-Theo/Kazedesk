@@ -1,6 +1,6 @@
 import React, { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { BarChart3, CheckSquare, GripVertical, LayoutGrid, Moon, Music2, Network, StickyNote, Sun } from "lucide-react";
+import { BarChart3, CalendarDays, CheckSquare, GripVertical, LayoutGrid, Moon, Music2, Network, StickyNote, Sun } from "lucide-react";
 
 import AmbientLightStrip from "../components/AmbientLightStrip";
 import DashboardSettings from "../components/DashboardSettings";
@@ -11,6 +11,7 @@ import WeatherTime from "../components/WeatherTime";
 import NotesCard from "../components/NotesCard";
 import TaskCard from "../components/TaskCard";
 import YouTubePlayer from "../components/YouTubePlayer";
+import CalendarWidget from "../components/CalendarWidget";
 import { readBackgroundImage } from "../utils/backgroundImage";
 import { getDefaultDashboardConfig, storageManager } from "../utils/localStorage";
 
@@ -18,12 +19,13 @@ import "../styles/Dashboard.css";
 
 const AnalyticsWidget = lazy(() => import("../components/AnalyticsWidget"));
 
-const MIN_WIDGET_WIDTHS = { timer: 260, weather: 260, tasks: 260, youtube: 280, analytics: 300, notes: 360 };
-const WIDGET_IDS = ["timer", "weather", "tasks", "youtube", "analytics", "notes"];
+const MIN_WIDGET_WIDTHS = { timer: 260, weather: 260, tasks: 260, youtube: 280, analytics: 300, calendar: 300, notes: 360 };
+const WIDGET_IDS = ["timer", "weather", "tasks", "youtube", "analytics", "calendar", "notes"];
 const MINIMIZABLE_WIDGETS = [
   { id: "tasks", label: "Tasks", Icon: CheckSquare },
   { id: "youtube", label: "YouTube", Icon: Music2 },
   { id: "analytics", label: "Analytics", Icon: BarChart3 },
+  { id: "calendar", label: "Calendar", Icon: CalendarDays },
   { id: "notes", label: "Notes", Icon: StickyNote },
 ];
 
@@ -51,6 +53,7 @@ function createDefaultLayout(viewportWidth = window.innerWidth) {
       tasks: { x: startX + (columnWidth + gap) * 2, y: 24, w: columnWidth, h: 360 },
       youtube: { x: startX, y: secondRowY, w: columnWidth, h: 360 },
       analytics: { x: startX + columnWidth + gap, y: secondRowY, w: columnWidth, h: 380 },
+      calendar: { x: startX, y: secondRowY + 390, w: columnWidth, h: 360 },
       notes: { x: startX + (columnWidth + gap) * 2, y: secondRowY, w: columnWidth, h: 360 },
     };
   }
@@ -66,6 +69,7 @@ function createDefaultLayout(viewportWidth = window.innerWidth) {
     notes: { x: startX + columnWidth + gap, y: 314, w: columnWidth, h: 360 },
     youtube: { x: startX, y: 694, w: columnWidth, h: 360 },
     analytics: { x: startX + columnWidth + gap, y: 694, w: columnWidth, h: 380 },
+    calendar: { x: startX, y: 1084, w: columnWidth, h: 360 },
   };
 }
 
@@ -73,8 +77,13 @@ function mergeSavedLayout(defaultLayout, savedLayout) {
   const saved = savedLayout && typeof savedLayout === "object" && !Array.isArray(savedLayout) ? savedLayout : {};
   return Object.fromEntries(Object.entries(defaultLayout).map(([id, defaults]) => {
     const stored = saved[id] && typeof saved[id] === "object" ? saved[id] : {};
-    const width = Number.isFinite(stored.w) ? Math.max(MIN_WIDGET_WIDTHS[id], stored.w) : defaults.w;
-    const minHeight = id === "youtube" ? 280 : id === "notes" ? 300 : 220;
+    const migratedCalendarWidth = id === "calendar" && stored.h === 260 && stored.w > defaults.w
+      ? defaults.w
+      : stored.w;
+    const width = Number.isFinite(migratedCalendarWidth)
+      ? Math.max(MIN_WIDGET_WIDTHS[id], migratedCalendarWidth)
+      : defaults.w;
+    const minHeight = id === "youtube" ? 280 : id === "calendar" ? 220 : id === "notes" ? 300 : 220;
     const height = Number.isFinite(stored.h) ? Math.max(minHeight, stored.h) : defaults.h;
     return [id, {
       ...defaults,
@@ -114,10 +123,11 @@ export default function Dashboard() {
       tasks: saved.tasks === true,
       youtube: saved.youtube === true,
       analytics: saved.analytics === true,
+      calendar: saved.calendar === true,
       notes: saved.notes === true,
-    } : { tasks: true, youtube: true, analytics: true, notes: true };
+    } : { tasks: true, youtube: true, analytics: true, calendar: true, notes: true };
   });
-  const { notes: notesMinimized, tasks: tasksMinimized, youtube: youtubeMinimized, analytics: analyticsMinimized } = minimizedWidgets;
+  const { notes: notesMinimized, tasks: tasksMinimized, youtube: youtubeMinimized, analytics: analyticsMinimized, calendar: calendarMinimized } = minimizedWidgets;
   const [dragState, setDragState] = useState(null);
   const [resizeState, setResizeState] = useState(null);
   const [pointerIdle, setPointerIdle] = useState(false);
@@ -372,8 +382,8 @@ export default function Dashboard() {
       offsetY: event.clientY - bounds.top + workspaceRef.current.scrollTop - current.y,
       startClientX: event.clientX,
       startClientY: event.clientY,
-      width: (id === "notes" && notesMinimized) || (id === "tasks" && tasksMinimized) || (id === "youtube" && youtubeMinimized) || (id === "analytics" && analyticsMinimized) ? 64 : current.w,
-      height: (id === "notes" && notesMinimized) || (id === "tasks" && tasksMinimized) || (id === "youtube" && youtubeMinimized) || (id === "analytics" && analyticsMinimized) ? 64 : current.h,
+      width: (id === "notes" && notesMinimized) || (id === "tasks" && tasksMinimized) || (id === "youtube" && youtubeMinimized) || (id === "analytics" && analyticsMinimized) || (id === "calendar" && calendarMinimized) ? 64 : current.w,
+      height: (id === "notes" && notesMinimized) || (id === "tasks" && tasksMinimized) || (id === "youtube" && youtubeMinimized) || (id === "analytics" && analyticsMinimized) || (id === "calendar" && calendarMinimized) ? 64 : current.h,
     });
   };
 
@@ -620,6 +630,32 @@ export default function Dashboard() {
               onToggleMinimize={() => toggleWidgetMinimized("analytics")}
             />
           </Suspense>
+        </div>
+
+        <div
+          className={`widget ${dashboardConfig.cardStyle || "glass"} ${dashboardConfig.cardBorder || "rounded"} ${calendarMinimized ? "calendar-widget-minimized widget-docked" : ""} ${restoringWidgetId === "calendar" ? "widget-restoring" : ""} ${mobileDraggedWidgetId === "calendar" ? "mobile-widget-dragging" : ""} ${mobileDropTargetId === "calendar" ? "mobile-widget-drop-target" : ""}`}
+          data-widget-id="calendar"
+          style={{
+            left: `${widgetLayout.calendar.x}px`,
+            top: `${widgetLayout.calendar.y}px`,
+            width: `${calendarMinimized ? 64 : widgetLayout.calendar.w}px`,
+            height: `${calendarMinimized ? 64 : widgetLayout.calendar.h}px`,
+            order: mobileWidgetOrder.indexOf("calendar"),
+            zIndex: widgetStackOrder.indexOf("calendar") + 1,
+          }}
+          onPointerDownCapture={() => bringWidgetToFront("calendar")}
+          onMouseDown={(event) => startDrag("calendar", event)}
+        >
+          {renderMobileDragZones("calendar")}
+          <div className="widget-handle" onMouseDown={(event) => { event.stopPropagation(); startDrag("calendar", event); }}>
+            <span>Move</span>
+          </div>
+          {!calendarMinimized && <div className="widget-resize-handle" onMouseDown={(event) => startResize("calendar", event)} />}
+          <CalendarWidget
+            minimized={calendarMinimized}
+            accentColor={dashboardConfig.ambientLightColor}
+            onToggleMinimize={() => toggleWidgetMinimized("calendar")}
+          />
         </div>
 
         <div
